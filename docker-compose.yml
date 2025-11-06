@@ -1,34 +1,41 @@
-version: '3.8'
+version: "3.8"
 
 services:
-  # Node.js backend service
-  node-app:
-    build:
-      context: ./node-app
-      dockerfile: Dockerfile
-    container_name: node-backend
+  db:
+    image: postgres:16
+    container_name: postgres_db
+    restart: always
+    environment:
+      POSTGRES_USER: myuser
+      POSTGRES_PASSWORD: mypass
+      POSTGRES_DB: mydb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./node-app/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+
+  backend:
+    build: ./node-app
+    container_name: backend
     ports:
       - "3000:3000"
     environment:
-      - NODE_ENV=production
-    networks:
-      - app-network
-    restart: unless-stopped
-
-  # React frontend service
-  react-app:
-    build:
-      context: ./react-app
-      dockerfile: Dockerfile
-    container_name: react-frontend
-    ports:
-      - "80:80"
+      DB_USER: myuser
+      DB_PASS: mypass
+      DB_NAME: mydb
+      DB_HOST: db      # service name of PostgreSQL
+      DB_PORT: 5432
     depends_on:
-      - node-app
-    networks:
-      - app-network
-    restart: unless-stopped
+      - db
 
-networks:
-  app-network:
-    driver: bridge
+  frontend:
+    build: ./react-app
+    container_name: frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
